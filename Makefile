@@ -28,6 +28,9 @@ install:
 	swift package update
 
 open:
+	open App/Pomodoro.xcodeproj
+
+open-package:
 	open Package.swift
 
 build:
@@ -48,6 +51,25 @@ lint:
 run-test: build
 	.build/debug/${PRODUCT} --duration 5
 
+# Same, against a throwaway data folder: your history and hooks stay untouched.
+run-test-sandboxed: build
+	mkdir -p tmp/pomodoro-home
+	POMODORO_CLI_HOME=tmp/pomodoro-home .build/debug/${PRODUCT} --duration 5 -m "Sandboxed test"
+
+test:
+	swift test
+
+# --- The App Tasks ---
+
+APP_PROJECT = App/Pomodoro.xcodeproj
+XCODEBUILD_FLAGS = -project ${APP_PROJECT} -scheme Pomodoro -skipMacroValidation -skipPackagePluginValidation
+
+app-mac:
+	xcodebuild ${XCODEBUILD_FLAGS} -destination 'platform=macOS' build
+
+app-ios:
+	xcodebuild ${XCODEBUILD_FLAGS} -destination 'generic/platform=iOS Simulator' build
+
 deploy:
 	swift build -c release --disable-sandbox
 	sudo install ".build/release/${PRODUCT}" "$(bindir)/pomodoro-cli"
@@ -62,8 +84,8 @@ deploy-my-hooks:
 	cp Resources/SampleHooks/notify.js "$(HOME)/.pomodoro-cli/notify.js"
 
 docs:
-	xcodebuild docbuild -scheme "Pomodoro" -derivedDataPath tmp/derivedDataPath -destination platform=macOS
-	rsync -r tmp/derivedDataPath/Build/Products/Debug/Pomodoro.doccarchive/ .Pomodoro.doccarchive
+	xcodebuild docbuild -scheme "PomodoroCore" -derivedDataPath tmp/derivedDataPath -destination platform=macOS
+	rsync -r tmp/derivedDataPath/Build/Products/Debug/PomodoroCore.doccarchive/ .Pomodoro.doccarchive
 	rm -rf tmp/
 
 clean:
