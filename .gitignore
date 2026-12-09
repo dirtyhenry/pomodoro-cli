@@ -14,3 +14,5 @@ pkg/
 
 # Claude Code
 .claude/settings.local.json
+# Scratch output of make targets
+tmp/

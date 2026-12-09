@@ -2,6 +2,8 @@
 
 Pomodoro is a command-line interface to run timers from your terminal for people using the [Pomodoro Technique](https://en.wikipedia.org/wiki/Pomodoro_Technique).
 
+It now comes with a **Pomodoro app for macOS and iOS** built on the same core: a timer, an editable history of past pomodoros and a calendar. On the Mac, the app and the CLI share one history, so a pomodoro started in the terminal shows up in the app.
+
 [I started this project in 2017][blog-post], as a pet project to learn how to write a CLI in [Swift](https://swift.org). I never stopped writing command-line tools from then.
 
 <div align="center">
@@ -36,6 +38,7 @@ pomodoro-cli --catch-up -m "Forgot to log earlier work"
 | ------------------------ | ------------------------------------------------- | ----------------------- |
 | `-d, --duration <value>` | Duration in seconds (100) or minutes (10m)        | 25m                     |
 | `-m, --message <value>`  | Description of the pomodoro's intent              | Prompts if not provided |
+| `-t, --tag <value>`      | A tag, such as Code, Writing, Admin or Reading    | None                    |
 | `--indefinite`           | Run indefinitely until interrupted (for meetings) | Off                     |
 | `--catch-up`             | Exit immediately, only run finish hook            | Off                     |
 | `-h, --help`             | Show help information                             | -                       |
@@ -106,9 +109,22 @@ echo "$(date): Completed pomodoro - $MESSAGE ($DURATION seconds)" >> ~/pomodoro-
 
 Sample scripts can be found in [the `SampleHooks` directory](https://github.com/dirtyhenry/pomodoro-cli/blob/main/Resources/SampleHooks).
 
+## History
+
+Every pomodoro is saved to `~/.pomodoro-cli/pomodoros.json`, which the Mac app reads and edits too. The first time it is
+created, your existing `journal.yml` is imported into it.
+
+Set `POMODORO_CLI_HOME` to use another folder than `~/.pomodoro-cli`, for instance to try things out without touching
+your history or running your hooks:
+
+```bash
+POMODORO_CLI_HOME=/tmp/pomodoro pomodoro-cli -d 5 -m "Trying things out"
+```
+
 ## Journal
 
-A journal of all completed pomodoros is automatically maintained at `~/.pomodoro-cli/journal.yml`.
+The CLI and the Mac app also keep appending pomodoros to `~/.pomodoro-cli/journal.yml`, if it exists, for scripts that
+read it.
 
 ### Format
 
@@ -140,6 +156,22 @@ Installing `swiftlint` and `swiftformat` via [Homebrew](https://brew.sh/) is rec
 - `make deploy` will build a release binary, move it to `/usr/local/bin` by default, with default hooks installed;
 
 Check out [`Makefile`](https://github.com/dirtyhenry/pomodoro-cli/blob/main/Makefile) for more development convenience commands.
+
+### The App
+
+Open `App/Pomodoro.xcodeproj` (`make open`) and run the Pomodoro scheme on My Mac or an iOS simulator. From the
+command line, `make app-mac` and `make app-ios` build it.
+
+The app is built with [The Composable Architecture](https://github.com/pointfreeco/swift-composable-architecture):
+
+| Package target    | What it holds                                                         |
+| ----------------- | --------------------------------------------------------------------- |
+| `PomodoroCore`    | The domain: pomodoros, timer math, statistics, storage. No UI, no TCA |
+| `PomodoroFeature` | TCA reducers shared by the app and the CLI                            |
+| `PomodoroUI`      | SwiftUI views for macOS and iOS                                       |
+| `PomodoroCLI`     | The `pomodoro-cli` executable: a terminal view of the same timer      |
+
+The Mac app isn't sandboxed, so it can share `~/.pomodoro-cli` with the CLI and run your hooks.
 
 ### From Distribution Images
 
