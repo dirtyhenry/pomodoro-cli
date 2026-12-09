@@ -60,8 +60,8 @@ public struct AppView: View {
 
         /// While a session runs, the Timer tab shows the countdown.
         private func tabTitle(_ tab: AppFeature.Tab) -> String {
-            guard tab == .timer, store.timer.session != nil, !store.timer.isIndefinite else { return tab.title }
-            return DurationText.clock(store.timer.remaining)
+            guard tab == .timer, store.timer.session != nil else { return tab.title }
+            return DurationText.clock(store.timer.clockTime)
         }
     #endif
 }
@@ -73,6 +73,10 @@ public struct AppView: View {
 
         private var today: [Pomodoro] {
             store.pomodoros.filter { calendar.isDateInToday($0.startDate) }
+        }
+
+        private var todayFocus: Int {
+            Pomodoro.focusCount(in: store.pomodoros, on: Date(), calendar: calendar)
         }
 
         var body: some View {
@@ -110,11 +114,11 @@ public struct AppView: View {
                     HStack {
                         Text("Today").fontWeight(.semibold)
                         Spacer()
-                        Text("\(today.count) of \(store.timer.dailyGoal)").foregroundStyle(.secondary)
+                        Text("\(todayFocus) of \(store.timer.dailyGoal)").foregroundStyle(.secondary)
                     }
                     .font(.caption)
                     ProgressView(
-                        value: Double(min(today.count, store.timer.dailyGoal)),
+                        value: Double(min(todayFocus, store.timer.dailyGoal)),
                         total: Double(store.timer.dailyGoal)
                     )
                     Text("\(DurationText.total(today.reduce(0) { $0 + $1.duration })) focused")
@@ -140,10 +144,10 @@ public struct AppView: View {
             let timer = store.timer
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 14) {
-                    Ring(fraction: timer.isIndefinite ? 1 : timer.remainingFraction, lineWidth: 6)
+                    Ring(fraction: timer.ringFraction, lineWidth: 6)
                         .frame(width: 56, height: 56)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(DurationText.clock(timer.isIndefinite ? timer.elapsed : timer.remaining))
+                        Text(DurationText.clock(timer.clockTime))
                             .font(.system(size: 26, weight: .light))
                             .monospacedDigit()
                         Text(
@@ -161,12 +165,12 @@ public struct AppView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     Button { store.send(.timer(.skipTapped)) } label: {
-                        Text("Skip").frame(maxWidth: .infinity)
+                        Text(timer.endTitle).frame(maxWidth: .infinity)
                     }
                 }
                 .controlSize(.large)
                 Divider()
-                let todayCount = store.pomodoros.filter { calendar.isDateInToday($0.startDate) }.count
+                let todayCount = Pomodoro.focusCount(in: store.pomodoros, on: Date(), calendar: calendar)
                 HStack {
                     Text("Today").fontWeight(.semibold)
                     Spacer()
@@ -202,7 +206,7 @@ public struct AppView: View {
 
         public var body: some View {
             if store.timer.session != nil {
-                Text(DurationText.clock(store.timer.isIndefinite ? store.timer.elapsed : store.timer.remaining))
+                Text(DurationText.clock(store.timer.clockTime))
                     .monospacedDigit()
             } else {
                 Image(systemName: "timer")
@@ -233,7 +237,7 @@ public struct PomodoroScenes: Scene {
                 CommandMenu("Timer") {
                     Button("Start or Pause") { store.send(.timer(.toggleTapped)) }
                         .keyboardShortcut(.return, modifiers: .command)
-                    Button("Skip") { store.send(.timer(.skipTapped)) }
+                    Button("Skip or End") { store.send(.timer(.skipTapped)) }
                         .keyboardShortcut(.rightArrow, modifiers: .command)
                     Button("Reset") { store.send(.timer(.resetTapped)) }
                         .keyboardShortcut("r", modifiers: .command)

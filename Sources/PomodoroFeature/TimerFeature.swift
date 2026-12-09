@@ -9,7 +9,7 @@ public struct TimerFeature: Sendable {
     @ObservableState
     public struct State: Equatable {
         public var kind: SessionKind
-        /// Overrides the kind's default length, e.g. the CLI's `--duration 5`; `.infinity` for `--indefinite`.
+        /// Overrides the kind's default length, e.g. the CLI's `--duration 5`.
         public var customDuration: TimeInterval?
         public var task: String
         public var tag: String?
@@ -57,6 +57,15 @@ public struct TimerFeature: Sendable {
         public var elapsed: TimeInterval { session?.elapsed(at: now) ?? 0 }
         /// Share of the session still to go: what the ring shows.
         public var remainingFraction: Double { 1 - (session?.fractionCompleted(at: now) ?? 0) }
+        /// What the clock shows: time left, or time spent for an open-ended session (a meeting).
+        public var clockTime: TimeInterval { isIndefinite ? elapsed : remaining }
+        /// What the ring shows: the share still to go, or, for an open-ended session, minutes into the hour.
+        public var ringFraction: Double {
+            isIndefinite ? elapsed.truncatingRemainder(dividingBy: 3600) / 3600 : remainingFraction
+        }
+
+        /// The early-end button: a meeting is ended, a countdown skipped.
+        public var endTitle: String { isIndefinite ? "End" : "Skip" }
         public var projectedEndDate: Date? {
             session?.projectedEndDate(at: now) ?? (isIndefinite ? nil : now.addingTimeInterval(plannedDuration))
         }
@@ -65,7 +74,7 @@ public struct TimerFeature: Sendable {
         public var nextKind: SessionKind {
             switch kind {
             case .focus: (focusStreak + 1) % longBreakEvery == 0 ? .longBreak : .shortBreak
-            case .shortBreak, .longBreak: .focus
+            case .shortBreak, .longBreak, .meeting: .focus
             }
         }
     }
@@ -81,7 +90,7 @@ public struct TimerFeature: Sendable {
         case resumeTapped
         /// Abandon the session without saving.
         case resetTapped
-        /// End the session now: a focus session is saved as interrupted.
+        /// End the session now: a focus session is saved as interrupted, a meeting as done.
         case skipTapped
         /// The CLI's Ctrl+C menu: save the session shortened, or drop it.
         case stopTapped(save: Bool)
@@ -125,6 +134,8 @@ public struct TimerFeature: Sendable {
             case let .kindSelected(kind):
                 guard state.session == nil else { return .none }
                 state.kind = kind
+                // A custom length (the CLI's) only applies to the kind it was given for.
+                state.customDuration = nil
                 return .none
 
             case .toggleTapped:
@@ -142,7 +153,7 @@ public struct TimerFeature: Sendable {
                 state.status = .running
                 state.errorMessage = nil
                 var effects: [Effect<Action>] = [startTicking(), scheduleNotification(state)]
-                if session.kind == .focus {
+                if session.kind.isRecorded {
                     let info = HookInfo(
                         startDate: session.startDate,
                         duration: session.plannedDuration,
@@ -180,7 +191,7 @@ public struct TimerFeature: Sendable {
                     return .none
                 }
                 state.now = now
-                return finish(&state, completed: false)
+                return finish(&state, completed: state.isIndefinite)
 
             case let .stopTapped(save):
                 guard let session = state.session else { return .none }
@@ -236,7 +247,7 @@ public struct TimerFeature: Sendable {
         return .run { [notifications] _ in await notifications.schedule(title, body, end) }
     }
 
-    /// Ends the current session. A focus session is recorded; the next kind is selected.
+    /// Ends the current session. Focus sessions and meetings are recorded; the next kind is selected.
     private func finish(_ state: inout State, completed: Bool) -> Effect<Action> {
         guard let session = state.session else { return .none }
         state.session = nil
@@ -245,7 +256,7 @@ public struct TimerFeature: Sendable {
             .run { [notifications] _ in await notifications.cancel() }
         )
 
-        guard session.kind == .focus else {
+        guard session.kind.isRecorded else {
             state.kind = .focus
             state.status = .idle
             return cleanup
@@ -257,10 +268,13 @@ public struct TimerFeature: Sendable {
             duration: session.elapsed(at: state.now),
             task: state.task,
             tag: state.tag,
-            isCompleted: completed
+            isCompleted: completed,
+            kind: session.kind
         )
-        state.kind = state.nextKind
-        state.focusStreak = state.kind == .longBreak ? 0 : state.focusStreak + 1
+        if session.kind == .focus {
+            state.kind = state.nextKind
+            state.focusStreak = state.kind == .longBreak ? 0 : state.focusStreak + 1
+        }
         return .merge(cleanup, record(pomodoro, in: &state))
     }
 

@@ -22,6 +22,11 @@ extension Tag.Color {
 }
 
 extension Pomodoro {
+    /// Today's focus pomodoros, what counts toward the daily goal.
+    static func focusCount(in pomodoros: some Sequence<Pomodoro>, on day: Date, calendar: Calendar) -> Int {
+        pomodoros.count { $0.kind == .focus && calendar.isDate($0.startDate, inSameDayAs: day) }
+    }
+
     var tagColor: Color { tag.map { Tag.named($0).color.color } ?? .secondary }
     var displayTask: String { task.isEmpty ? "Untitled" : task }
 }

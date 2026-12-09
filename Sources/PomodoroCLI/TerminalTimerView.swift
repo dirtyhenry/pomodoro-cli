@@ -19,7 +19,7 @@ struct TerminalTimerView {
 
         let start = store.session?.startDate ?? Date()
         if store.isIndefinite {
-            write("🍅 from \(format(start)) (indefinite - press Ctrl+C to finish)\n")
+            write("👥 Meeting from \(format(start)) (press Ctrl+C to end it)\n")
         } else {
             write("🍅 from \(format(start)) to \(format(start.addingTimeInterval(store.plannedDuration)))\n")
         }
@@ -37,7 +37,7 @@ struct TerminalTimerView {
         }
         interrupts.stop()
         render(fraction: 1)
-        write("\nPomodoro ended\n")
+        write(store.isIndefinite ? "\nMeeting ended\n" : "\nPomodoro ended\n")
         reportOutcome()
     }
 
@@ -49,7 +49,11 @@ struct TerminalTimerView {
 
     private func handleInterrupt() async {
         store.send(.pauseTapped)
-        write("\n\nPomodoro interrupted!\n1) Exit without saving\n2) Save shortened pomodoro\n")
+        write(
+            store.isIndefinite
+                ? "\n\nEnding the meeting.\n1) Exit without saving\n2) Save the meeting\n"
+                : "\n\nPomodoro interrupted!\n1) Exit without saving\n2) Save shortened pomodoro\n"
+        )
         while true {
             write("Choose (1 or 2): ")
             guard let input = readLine()?.trimmingCharacters(in: .whitespaces) else {
@@ -62,7 +66,8 @@ struct TerminalTimerView {
                 return
             case "2":
                 let elapsed = store.elapsed
-                write("\nSaving shortened pomodoro (actual duration: \(Int(elapsed))s)\n")
+                let what = store.isIndefinite ? "meeting" : "shortened pomodoro"
+                write("\nSaving \(what) (actual duration: \(Int(elapsed))s)\n")
                 await store.send(.stopTapped(save: true)).finish()
                 reportOutcome()
                 return

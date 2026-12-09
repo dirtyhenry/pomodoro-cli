@@ -20,12 +20,17 @@ public struct TimerView: View {
     #endif
 
     private var todayCount: Int {
-        store.pomodoros.filter { calendar.isDate($0.startDate, inSameDayAs: store.now) }.count
+        Pomodoro.focusCount(in: store.pomodoros, on: store.now, calendar: calendar)
     }
 
     private var phase: String {
         switch store.status {
-        case .running: store.kind == .focus ? "Focusing" : "On a break"
+        case .running:
+            switch store.session?.kind ?? store.kind {
+            case .focus: "Focusing"
+            case .meeting: "In a meeting"
+            case .shortBreak, .longBreak: "On a break"
+            }
         case .paused: "Paused"
         case .recording, .recorded, .idle: store.kind == .focus ? "Ready" : store.kind.title
         }
@@ -43,7 +48,7 @@ public struct TimerView: View {
         content
             .onAppear { store.send(.onAppear) }
         #if os(iOS)
-            .navigationTitle(store.kind == .focus ? "Focus" : store.kind.title)
+            .navigationTitle(store.kind.title)
         #endif
     }
 
@@ -78,7 +83,7 @@ public struct TimerView: View {
     }
 
     private var clock: some View {
-        Ring(fraction: store.isIndefinite ? 1 : store.remainingFraction, lineWidth: ringSize / 22)
+        Ring(fraction: store.ringFraction, lineWidth: ringSize / 22)
             .frame(width: ringSize, height: ringSize)
             .overlay {
                 VStack(spacing: 4) {
@@ -86,11 +91,15 @@ public struct TimerView: View {
                         .font(.caption.weight(.semibold))
                         .textCase(.uppercase)
                         .foregroundStyle(.secondary)
-                    Text(DurationText.clock(store.isIndefinite ? store.elapsed : store.remaining))
+                    Text(DurationText.clock(store.clockTime))
                         .font(.system(size: clockSize, weight: .ultraLight))
                         .monospacedDigit()
-                        .contentTransition(.numericText(countsDown: true))
-                    if let end = store.projectedEndDate {
+                        .contentTransition(.numericText(countsDown: !store.isIndefinite))
+                    if store.isIndefinite, let start = store.session?.startDate {
+                        Text("Since \(start, format: .dateTime.hour().minute())")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    } else if let end = store.projectedEndDate {
                         Text("Ends at \(end, format: .dateTime.hour().minute())")
                             .font(.callout)
                             .foregroundStyle(.secondary)
@@ -98,7 +107,7 @@ public struct TimerView: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            .animation(.linear(duration: 1), value: store.remainingFraction)
+            .animation(.linear(duration: 1), value: store.ringFraction)
     }
 
     private var taskRow: some View {
@@ -121,7 +130,7 @@ public struct TimerView: View {
             }
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.return, modifiers: .command)
-            Button("Skip") { store.send(.skipTapped) }
+            Button(store.endTitle) { store.send(.skipTapped) }
                 .keyboardShortcut(.rightArrow, modifiers: .command)
         }
         .controlSize(.large)
@@ -129,6 +138,9 @@ public struct TimerView: View {
 
     private var footnote: String {
         if let error = store.errorMessage { return error }
+        if store.kind == .meeting {
+            return "Counts up until you end it · not counted toward your goal"
+        }
         if store.session == nil, store.kind == .focus, store.nextKind == .longBreak {
             return "Long break after the next one"
         }
@@ -137,7 +149,7 @@ public struct TimerView: View {
 
     private func kindLabel(_ kind: SessionKind) -> String {
         #if os(macOS)
-            "\(kind.title) · \(Int(kind.defaultDuration / 60))"
+            kind.defaultDuration.isFinite ? "\(kind.title) · \(Int(kind.defaultDuration / 60))" : kind.title
         #else
             kind.title
         #endif

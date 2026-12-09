@@ -173,6 +173,31 @@ extension LegacyJournalTests {
     }
 }
 
+struct MeetingTests {
+    @Test func meetingsAreOpenEndedAndRecorded() {
+        #expect(SessionKind.meeting.defaultDuration.isInfinite)
+        #expect(SessionKind.meeting.isRecorded)
+        #expect(!SessionKind.shortBreak.isRecorded)
+    }
+
+    @Test func meetingsDontCountTowardTheGoal() {
+        let day = DaySummary(day: epoch, pomodoros: [
+            Pomodoro(id: uuid(1), startDate: epoch, duration: 1500, task: "Focus"),
+            Pomodoro(id: uuid(2), startDate: epoch, duration: 3600, task: "Standup", kind: .meeting)
+        ])
+        #expect(day.count == 2)
+        #expect(day.focusCount == 1)
+    }
+
+    @Test func historyWithoutKindsDecodesAsFocus() throws {
+        let json = #"""
+        [{"id":"00000000-0000-0000-0000-000000000001","startDate":"2027-01-15T08:00:00Z","duration":1500}]
+        """#
+        let decoded = try PomodoroFileStore.decoder.decode([Pomodoro].self, from: Data(json.utf8))
+        #expect(decoded.map(\.kind) == [.focus])
+    }
+}
+
 struct FileStoreTests {
     @Test func upsertsAndDeletes() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

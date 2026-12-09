@@ -11,6 +11,10 @@ struct PomodoroEditor: View {
             Section {
                 TextField("Task", text: $pomodoro.task, prompt: Text("What did you work on?"))
                 TagPicker(selection: $pomodoro.tag)
+                Picker("Type", selection: $pomodoro.kind) {
+                    Text(SessionKind.focus.title).tag(SessionKind.focus)
+                    Text(SessionKind.meeting.title).tag(SessionKind.meeting)
+                }
             }
             Section {
                 DatePicker("Start", selection: $pomodoro.startDate)

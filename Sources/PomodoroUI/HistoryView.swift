@@ -77,10 +77,17 @@ public struct HistoryView: View {
                 }
                 .width(min: 50, ideal: 60)
                 TableColumn("") { pomodoro in
-                    PomodoroDot(color: .secondary, isCompleted: pomodoro.isCompleted, size: 9)
-                        .accessibilityLabel(pomodoro.isCompleted ? "Completed" : "Interrupted")
+                    if pomodoro.isMeeting {
+                        Image(systemName: "person.2")
+                            .foregroundStyle(.secondary)
+                            .imageScale(.small)
+                            .accessibilityLabel("Meeting")
+                    } else {
+                        PomodoroDot(color: .secondary, isCompleted: pomodoro.isCompleted, size: 9)
+                            .accessibilityLabel(pomodoro.isCompleted ? "Completed" : "Interrupted")
+                    }
                 }
-                .width(20)
+                .width(24)
             }
             .contextMenu(forSelectionType: Pomodoro.ID.self) { ids in
                 Button("Delete", role: .destructive) { store.send(.delete(ids)) }
@@ -170,6 +177,7 @@ public struct HistoryView: View {
         private func subtitle(_ pomodoro: Pomodoro) -> String {
             var parts = [timeRange(pomodoro)]
             if let tag = pomodoro.tag { parts.append(tag) }
+            if pomodoro.isMeeting { parts.append("meeting") }
             if !pomodoro.isCompleted { parts.append("interrupted") }
             return parts.joined(separator: " · ")
         }

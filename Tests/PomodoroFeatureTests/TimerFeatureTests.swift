@@ -148,15 +148,56 @@ struct TimerFeatureTests {
         #expect(hookEvents.value.isEmpty)
     }
 
-    @Test func stoppingAnIndefiniteSessionSavesItAsCompleted() async {
-        let store = makeStore(.init(customDuration: .infinity, task: "Team meeting", now: epoch))
+    @Test func aMeetingCountsUpUntilEnded() async {
+        let store = makeStore(.init(kind: .meeting, task: "Team meeting", now: epoch))
+        #expect(store.state.isIndefinite)
+        #expect(store.state.endTitle == "End")
+        await store.send(.startTapped) {
+            $0.session = Session(kind: .meeting, plannedDuration: .infinity, startDate: epoch)
+            $0.status = .running
+        }
+        await advance(by: 1)
+        await store.receive(\.tick) { $0.now = epoch + 1 }
+        #expect(store.state.clockTime == 1)
+        #expect(store.state.projectedEndDate == nil)
+
+        // Forty-five minutes in: the clock shows time spent, the ring a quarter left of the hour.
+        now.date = epoch + 2700
+        await store.send(.tick) { $0.now = epoch + 2700 }
+        #expect(store.state.clockTime == 2700)
+        #expect(store.state.ringFraction == 0.75)
+
+        store.exhaustivity = .off
+        await store.send(.skipTapped)
+        await store.receive(\.recorded)
+        #expect(saved.value.map(\.kind) == [.meeting])
+        #expect(saved.value.map(\.duration) == [2700])
+        #expect(saved.value.map(\.isCompleted) == [true])
+        #expect(hookEvents.value == [.didStart, .didFinish])
+        // Meetings don't move the pomodoro cycle along.
+        #expect(store.state.kind == .meeting)
+        #expect(store.state.focusStreak == 0)
+        await store.finish()
+    }
+
+    @Test func stoppingAMeetingFromTheCLISavesIt() async {
+        let store = makeStore(.init(kind: .meeting, task: "Team meeting", now: epoch))
         store.exhaustivity = .off
         await store.send(.startTapped)
         now.date += 2700
         await store.send(.stopTapped(save: true))
         await store.receive(\.recorded)
-        #expect(saved.value.map(\.duration) == [2700])
+        #expect(saved.value.map(\.kind) == [.meeting])
         #expect(saved.value.map(\.isCompleted) == [true])
+    }
+
+    @Test func choosingAKindDropsTheCLIsCustomLength() async {
+        let store = makeStore(.init(customDuration: 5, now: epoch))
+        await store.send(.kindSelected(.meeting)) {
+            $0.kind = .meeting
+            $0.customDuration = nil
+        }
+        #expect(store.state.isIndefinite)
     }
 
     @Test func catchUpRecordsWithoutTiming() async {

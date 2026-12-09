@@ -13,6 +13,8 @@ public struct Pomodoro: Identifiable, Hashable, Sendable {
     /// `false` when the session was interrupted and saved shortened.
     public var isCompleted: Bool
     public var notes: String
+    /// `.focus` or `.meeting`: breaks are never recorded.
+    public var kind: SessionKind
 
     public init(
         id: UUID,
@@ -21,7 +23,8 @@ public struct Pomodoro: Identifiable, Hashable, Sendable {
         task: String,
         tag: String? = nil,
         isCompleted: Bool = true,
-        notes: String = ""
+        notes: String = "",
+        kind: SessionKind = .focus
     ) {
         self.id = id
         self.startDate = startDate
@@ -30,7 +33,10 @@ public struct Pomodoro: Identifiable, Hashable, Sendable {
         self.tag = tag
         self.isCompleted = isCompleted
         self.notes = notes
+        self.kind = kind
     }
+
+    public var isMeeting: Bool { kind == .meeting }
 
     /// The end of the pomodoro. Setting it changes ``duration`` and keeps ``startDate``.
     public var endDate: Date {
@@ -41,7 +47,7 @@ public struct Pomodoro: Identifiable, Hashable, Sendable {
 
 extension Pomodoro: Codable {
     enum CodingKeys: String, CodingKey {
-        case id, startDate, duration, task, tag, isCompleted, notes
+        case id, startDate, duration, task, tag, isCompleted, notes, kind
     }
 
     public init(from decoder: Decoder) throws {
@@ -53,14 +59,17 @@ extension Pomodoro: Codable {
         tag = try container.decodeIfPresent(String.self, forKey: .tag)
         isCompleted = try container.decodeIfPresent(Bool.self, forKey: .isCompleted) ?? true
         notes = try container.decodeIfPresent(String.self, forKey: .notes) ?? ""
+        kind = try container.decodeIfPresent(SessionKind.self, forKey: .kind) ?? .focus
     }
 }
 
-/// The kind of timer session. Only focus sessions are recorded as ``Pomodoro``s.
+/// The kind of timer session. Focus sessions and meetings are recorded as ``Pomodoro``s.
 public enum SessionKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case focus
     case shortBreak
     case longBreak
+    /// Open-ended: counts up until you end it. Recorded, but doesn't count toward the daily goal.
+    case meeting
 
     public var id: String { rawValue }
 
@@ -69,6 +78,7 @@ public enum SessionKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .focus: 25 * 60
         case .shortBreak: 5 * 60
         case .longBreak: 15 * 60
+        case .meeting: .infinity
         }
     }
 
@@ -77,8 +87,12 @@ public enum SessionKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .focus: "Focus"
         case .shortBreak: "Short break"
         case .longBreak: "Long break"
+        case .meeting: "Meeting"
         }
     }
+
+    /// Whether finishing a session of this kind records a ``Pomodoro``.
+    public var isRecorded: Bool { self == .focus || self == .meeting }
 }
 
 /// A label for grouping pomodoros, with a color.

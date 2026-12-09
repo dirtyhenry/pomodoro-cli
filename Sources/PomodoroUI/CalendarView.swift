@@ -105,7 +105,7 @@ public struct CalendarView: View {
                                 Button { store.send(.daySelected(day)) } label: {
                                     PhoneDayCell(
                                         day: day,
-                                        count: byDay[day]?.count ?? 0,
+                                        count: byDay[day]?.count { $0.kind == .focus } ?? 0,
                                         goal: store.dailyGoal,
                                         inMonth: calendar.isDate(day, equalTo: grid.month, toGranularity: .month),
                                         isToday: calendar.isDateInToday(day),

@@ -34,14 +34,14 @@ pomodoro-cli --catch-up -m "Forgot to log earlier work"
 
 ### Available Options
 
-| Option                   | Description                                       | Default                 |
-| ------------------------ | ------------------------------------------------- | ----------------------- |
-| `-d, --duration <value>` | Duration in seconds (100) or minutes (10m)        | 25m                     |
-| `-m, --message <value>`  | Description of the pomodoro's intent              | Prompts if not provided |
-| `-t, --tag <value>`      | A tag, such as Code, Writing, Admin or Reading    | None                    |
-| `--indefinite`           | Run indefinitely until interrupted (for meetings) | Off                     |
-| `--catch-up`             | Exit immediately, only run finish hook            | Off                     |
-| `-h, --help`             | Show help information                             | -                       |
+| Option                   | Description                                     | Default                 |
+| ------------------------ | ----------------------------------------------- | ----------------------- |
+| `-d, --duration <value>` | Duration in seconds (100) or minutes (10m)      | 25m                     |
+| `-m, --message <value>`  | Description of the pomodoro's intent            | Prompts if not provided |
+| `-t, --tag <value>`      | A tag, such as Code, Writing, Admin or Reading  | None                    |
+| `--indefinite`           | Run a meeting: counts up until you press Ctrl+C | Off                     |
+| `--catch-up`             | Exit immediately, only run finish hook          | Off                     |
+| `-h, --help`             | Show help information                           | -                       |
 
 ## Features
 
@@ -56,9 +56,12 @@ Press **Ctrl+C** during a running pomodoro to see an interactive menu:
 
 **Use case**: Perfect for when emergencies arise or priorities shift mid-pomodoro.
 
-### Indefinite Mode
+### Meetings
 
-Use `--indefinite` for meetings or tasks with unknown duration:
+Use `--indefinite` for meetings, or anything without a known duration. In the app, pick **Meeting** next to Focus and the
+breaks.
+
+- It's saved as a meeting: it shows in the history and calendar, but doesn't count toward your daily goal
 
 - Timer shows elapsed time: `Running: 5m 23s...` (updates every second)
 - No progress bar (since there's no known end time)

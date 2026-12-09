@@ -9,6 +9,8 @@ public struct DaySummary: Equatable, Identifiable, Sendable {
 
     public var id: Date { day }
     public var count: Int { pomodoros.count }
+    /// Focus pomodoros only: what counts toward the daily goal.
+    public var focusCount: Int { pomodoros.count { $0.kind == .focus } }
     public var focusedDuration: TimeInterval { pomodoros.reduce(0) { $0 + $1.duration } }
 }
 

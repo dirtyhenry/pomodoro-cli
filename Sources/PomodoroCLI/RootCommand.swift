@@ -24,20 +24,20 @@ struct PomodoroCLI: AsyncParsableCommand {
     @Flag(name: .shortAndLong, help: "Exit right away (escape-hatch to run didFinish hook only)")
     var catchUp: Bool = false
 
-    @Flag(name: .long, help: "Run pomodoro indefinitely until interrupted (for meetings with unknown duration)")
+    @Flag(name: .long, help: "Run a meeting: count up until interrupted, record it as a meeting")
     var indefinite: Bool = false
 
     @MainActor
     func run() async throws {
-        let plannedDuration: TimeInterval
-        if indefinite {
-            plannedDuration = .infinity
-        } else {
+        // An open-ended session is a meeting: it counts up and is recorded as one.
+        let kind: SessionKind = indefinite ? .meeting : .focus
+        var customDuration: TimeInterval?
+        if !indefinite {
             guard let parsed = TimeIntervalFormatter().timeInterval(from: duration) else {
                 CLIUtils.write(message: "Invalid duration: \(duration)")
                 return
             }
-            plannedDuration = parsed
+            customDuration = parsed
         }
 
         let task: String
@@ -49,8 +49,8 @@ struct PomodoroCLI: AsyncParsableCommand {
         }
 
         let store = Store(initialState: TimerFeature.State(
-            kind: .focus,
-            customDuration: plannedDuration,
+            kind: kind,
+            customDuration: customDuration,
             task: task,
             tag: tag
         )) {
